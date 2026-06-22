@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="WpfDirect2DDemo.Common/WpfDirect2DDemo.Common.csproj" />
+  <Project Path="WpfDirect2DDemo.Direct2D/WpfDirect2DDemo.Direct2D.csproj" />
+  <Project Path="WpfDirect2DDemo/WpfDirect2DDemo.csproj" />
+</Solution>

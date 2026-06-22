@@ -1,0 +1,29 @@
+﻿<Window x:Class="WpfDirect2DDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:WpfDirect2DDemo.Controls"
+        xmlns:local="clr-namespace:WpfDirect2DDemo"
+        d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
+        mc:Ignorable="d"
+        Title="MainWindow"
+        Height="600"
+        Width="800">
+    <Grid x:Name="root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Button Panel.ZIndex="1"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Width="100"
+                Height="100"
+                Content=" Test"
+                Opacity="0.7" />
+        <controls:D3DCanvas  Stretch="Fill"
+                             x:Name="canvas"
+                             Grid.Row="0"
+                             Direct2DImageSourceWrapper="{Binding Direct2DImageSourceWrapper}" />
+    </Grid>
+</Window>
