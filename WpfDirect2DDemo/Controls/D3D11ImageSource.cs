@@ -1,9 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Interop;
 using WpfDirect2DDemo.Common;
-
 namespace WpfDirect2DDemo.Controls;
-
 
 public sealed class D3D11ImageSource : D3DImage, IDisposable, ID3D11ImageSource
 {
@@ -16,33 +14,27 @@ public sealed class D3D11ImageSource : D3DImage, IDisposable, ID3D11ImageSource
     public int SurfaceWidth => _surfaceWidth;
     public int SurfaceHeight => _surfaceHeight;
 
+    public D3D11ImageSource()
+    {
+        IsFrontBufferAvailableChanged += OnIsFrontBufferAvailableChanged;
+    }
+
     public void SetSurface(nint surface9Ptr)
     {
         ThrowIfDisposed();
 
-        if (_surface9Ptr == surface9Ptr)
+        // 指针相同，但 back buffer 不存在时，也需要重新绑定
+        if (_surface9Ptr == surface9Ptr && _hasBackBuffer)
             return;
 
         _surface9Ptr = surface9Ptr;
+        ApplyBackBuffer();
+    }
 
-        Lock();
-        try
-        {
-            if (surface9Ptr == IntPtr.Zero)
-            {
-                SetBackBuffer(D3DResourceType.IDirect3DSurface9, IntPtr.Zero);
-                _hasBackBuffer = false;
-            }
-            else
-            {
-                SetBackBuffer(D3DResourceType.IDirect3DSurface9, surface9Ptr);
-                _hasBackBuffer = true;
-            }
-        }
-        finally
-        {
-            Unlock();
-        }
+    public void SetSurface(nint surface9Ptr, int width, int height)
+    {
+        SetSize(width, height);
+        SetSurface(surface9Ptr);
     }
 
     public void SetSize(int width, int height)
@@ -52,22 +44,62 @@ public sealed class D3D11ImageSource : D3DImage, IDisposable, ID3D11ImageSource
         if (width <= 0 || height <= 0)
             return;
 
-        if (_surfaceWidth == width && _surfaceHeight == height)
-            return;
-
         _surfaceWidth = width;
         _surfaceHeight = height;
     }
 
-    public void SetSurface(nint surface9Ptr, int width, int height)
+    private void ApplyBackBuffer()
     {
-        SetSize(width, height);
-        SetSurface(surface9Ptr);
+        if (!IsFrontBufferAvailable)
+        {
+            _hasBackBuffer = false;
+            return;
+        }
+
+        Lock();
+        try
+        {
+            if (_surface9Ptr == IntPtr.Zero)
+            {
+                SetBackBuffer(D3DResourceType.IDirect3DSurface9, IntPtr.Zero);
+                _hasBackBuffer = false;
+            }
+            else
+            {
+                SetBackBuffer(D3DResourceType.IDirect3DSurface9, _surface9Ptr);
+                _hasBackBuffer = true;
+            }
+        }
+        finally
+        {
+            Unlock();
+        }
+    }
+
+    private void OnIsFrontBufferAvailableChanged(object? sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        if (IsFrontBufferAvailable)
+        {
+            // WPF front buffer 恢复后，需要重新绑定 back buffer
+            ApplyBackBuffer();
+            Invalidate();
+        }
+        else
+        {
+            // front buffer 不可用时，停止 Invalidate / Render
+            _hasBackBuffer = false;
+        }
     }
 
     public void Invalidate()
     {
         if (!_hasBackBuffer)
+            return;
+
+        if (!IsFrontBufferAvailable)
             return;
 
         if (_surfaceWidth <= 0 || _surfaceHeight <= 0)
@@ -92,6 +124,9 @@ public sealed class D3D11ImageSource : D3DImage, IDisposable, ID3D11ImageSource
     public void Invalidate(Int32Rect dirtyRect)
     {
         if (!_hasBackBuffer)
+            return;
+
+        if (!IsFrontBufferAvailable)
             return;
 
         if (_surfaceWidth <= 0 || _surfaceHeight <= 0)
@@ -137,7 +172,10 @@ public sealed class D3D11ImageSource : D3DImage, IDisposable, ID3D11ImageSource
         if (_disposed)
             return;
 
+        IsFrontBufferAvailableChanged -= OnIsFrontBufferAvailableChanged;
+
         Detach();
+
         _disposed = true;
         GC.SuppressFinalize(this);
     }
